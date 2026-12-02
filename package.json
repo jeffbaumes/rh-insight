@@ -1,0 +1,13 @@
+{
+  "name": "rh-insight",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "sh build.sh",
+    "dev": "flint dev",
+    "deploy": "flint deploy"
+  },
+  "devDependencies": {
+    "@anbcodes/flint": "https://flint.anb.codes/cli/flint.tgz"
+  }
+}

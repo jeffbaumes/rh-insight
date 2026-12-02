@@ -1,0 +1,211 @@
+<meta charset="utf-8">
+<title>RH Proof Ownership Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:ital,wght@0,500;0,700;1,500&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: header with thesis + stats strip, then a full-width zoomable icicle (Main at left, ownership flowing right) beside a detail panel; stacks on phones. */
+:root {
+  --bg: #f6f7fb; --surface: #ffffff; --fg: #1b2033; --muted: #5d6480; --line: #d9dceb;
+  --accent: #3b4fd8; --shared: #c9ccdb; --shared-fg: #3a3f55;
+  --l-dev: #3b6fd8; --l-for: #c2571a; --l-gro: #2f8a5b; --l-rec: #8a4bc4; --l-com: #b8892a; --l-pos: #c43d6b; --l-lem: #2a8d9c; --l-main: #1b2033;
+  --font-display: "Spectral", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11131c; --surface: #191c28; --fg: #e6e8f2; --muted: #9aa0ba; --line: #2c3043;
+  --accent: #8d9bff; --shared: #3a3e52; --shared-fg: #c9ccdb;
+  --l-dev: #6f9bff; --l-for: #f08a4e; --l-gro: #5cc48d; --l-rec: #b98af0; --l-com: #e0b55a; --l-pos: #f0789f; --l-lem: #5cc5d4; --l-main: #e6e8f2;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11131c; --surface: #191c28; --fg: #e6e8f2; --muted: #9aa0ba; --line: #2c3043;
+  --accent: #8d9bff; --shared: #3a3e52; --shared-fg: #c9ccdb;
+  --l-dev: #6f9bff; --l-for: #f08a4e; --l-gro: #5cc48d; --l-rec: #b98af0; --l-com: #e0b55a; --l-pos: #f0789f; --l-lem: #5cc5d4; --l-main: #e6e8f2;
+  color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.5 }
+.wrap { max-width: 1400px; margin: 0 auto; padding-block: 28px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 20px }
+header { display: grid; gap: 10px; max-width: 75ch }
+.eyebrow { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600 }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: clamp(26px, 4vw, 38px); line-height: 1.1; margin: 0; text-wrap: balance }
+h1 em { font-style: italic; font-weight: 500; color: var(--accent) }
+p { margin: 0 }
+.lede { color: var(--muted); font-size: 15px }
+.stats { display: flex; flex-wrap: wrap; gap: 8px 28px; font-variant-numeric: tabular-nums }
+.stat b { display: block; font-family: var(--font-display); font-size: 22px; font-weight: 700 }
+.stat span { color: var(--muted); font-size: 12px }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted) }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px }
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start }
+@media (max-width: 900px) { .main { grid-template-columns: minmax(0, 1fr) } }
+.chart { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; min-width: 0; overflow: hidden }
+.crumbs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px 12px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 11.5px; min-height: 40px; align-items: center }
+.crumbs button { font: inherit; background: none; border: 0; padding: 2px 4px; color: var(--accent); cursor: pointer; border-radius: 3px }
+.crumbs button:hover, .crumbs button:focus-visible { background: var(--bg); outline: none }
+.crumbs .sep { color: var(--muted) }
+.crumbs .cur { color: var(--fg); padding: 2px 4px }
+svg { display: block; width: 100%; height: auto; font-family: var(--font-mono) }
+svg rect { cursor: pointer; stroke: var(--surface); stroke-width: 1 }
+svg rect:hover { filter: brightness(1.12) }
+svg text { pointer-events: none; font-size: 11px }
+svg .sel rect { stroke: var(--fg); stroke-width: 2 }
+.hint { padding: 8px 12px; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line) }
+aside { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 14px; min-width: 0 }
+aside h2 { font-family: var(--font-display); font-size: 18px; margin: 0; overflow-wrap: anywhere; line-height: 1.25 }
+.path { font-family: var(--font-mono); font-size: 11px; color: var(--muted); overflow-wrap: anywhere }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; font-variant-numeric: tabular-nums; font-size: 13px }
+.kv dt { color: var(--muted) } .kv dd { margin: 0; text-align: right; font-weight: 500 }
+.bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden } .bar > div { height: 100%; background: var(--accent) }
+.kids { display: grid; gap: 2px; max-height: 300px; overflow-y: auto }
+.kids button { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; text-align: left; font: 12px var(--font-mono); background: none; border: 0; padding: 4px 6px; border-radius: 4px; color: var(--fg); cursor: pointer }
+.kids button:hover, .kids button:focus-visible { background: var(--bg); outline: none }
+.kids span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .kids em { font-style: normal; color: var(--muted); font-variant-numeric: tabular-nums }
+aside a { color: var(--accent); font-size: 13px }
+.note { font-size: 12.5px; color: var(--muted) }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; font-size: 13.5px; color: var(--muted); max-width: 1100px }
+.notes h3 { font-family: var(--font-display); color: var(--fg); font-size: 16px; margin: 0 0 4px }
+code { font-family: var(--font-mono); font-size: 12px; color: var(--fg) }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }
+</style>
+
+<div class="wrap">
+  <header>
+    <div class="eyebrow">Lean proof of the Riemann Hypothesis · dominator tree of the import graph</div>
+    <h1>Which lemma <em>owns</em> which part of the proof?</h1>
+    <p class="lede">A module owns another when every import path from <code>Main</code> passes through it, so deleting the owner would cut the other off from the proof. Box height is the number of source lines owned. Click a box to zoom in.</p>
+    <div class="stats" id="stats"></div>
+    <div class="legend" id="legend"></div>
+  </header>
+
+  <div class="main">
+    <div class="chart">
+      <div class="crumbs" id="crumbs" aria-label="Zoom path"></div>
+      <svg id="ice" role="img" aria-label="Icicle chart of the dominator tree"></svg>
+      <div class="hint">Grey boxes are bundles of many small subtrees, shown together. Click the breadcrumb to zoom back out.</div>
+    </div>
+    <aside id="panel" aria-live="polite"></aside>
+  </div>
+
+  <section class="notes">
+    <div><h3>A single trunk</h3><p><code>Main</code> hands nearly everything to <code>MainConclusion</code>, which owns 100% of the proof. The functional-equation step from GRH to RH (<code>ClaimStrip</code>, <code>HalfPlane</code>) is a few hundred lines on Mathlib alone.</p></div>
+    <div><h3>A web underneath</h3><p>About a quarter of all lines sit in thousands of small modules that several branches import. No single lemma owns them, so they hang directly off <code>MainConclusion</code> as shared infrastructure.</p></div>
+    <div><h3>How this was made</h3><p>Imports were parsed from the community repository at commit <code>362d9476</code>, and dominators computed with the Cooper–Harvey–Kennedy algorithm. This measures modules, not declarations, so it is a proxy for logical dependence.</p></div>
+  </section>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script>
+const LIBS = [
+  ["Development", "--l-dev"], ["Formalism", "--l-for"], ["GroundTheory", "--l-gro"], ["ReciprocityTheory", "--l-rec"],
+  ["CompanionTheory", "--l-com"], ["PositivityTheory", "--l-pos"], ["Lemmata", "--l-lem"], ["Main", "--l-main"]];
+const COMMIT = "362d9476";
+const fmt = d3.format(","), pct = d3.format(".1%");
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const libOf = n => { const top = n.split(".")[0]; const hit = LIBS.find(l => l[0] === top); return hit ? hit[1] : "--l-main"; };
+const short = n => n.startsWith("…") ? n : n.split(".").pop();
+
+document.getElementById("legend").innerHTML =
+  LIBS.map(([n, v]) => `<span><i style="background:var(${v})"></i>${n === "Main" ? "Main / Statements" : n}</span>`).join("") +
+  `<span><i style="background:var(--shared)"></i>bundled small subtrees</span>`;
+
+const W = 960, H = 620, COLS = 5;
+const svg = d3.select("#ice").attr("viewBox", `0 0 ${W} ${H}`);
+
+fetch("dom.json").then(r => r.json()).then(({ stats, tree }) => {
+  const total = tree.L;
+  document.getElementById("stats").innerHTML = [
+    [fmt(stats.modules_in_cone), "modules in Main's import cone"],
+    [(stats.lines_in_cone / 1e6).toFixed(1) + "M", "lines of Lean"],
+    [fmt(stats.edges), "import edges"],
+    [fmt(stats.decls_in_cone), "declarations (text count)"]
+  ].map(([b, s]) => `<div class="stat"><b>${b}</b><span>${s}</span></div>`).join("");
+
+  // value = own lines so partition sums to subtree total L
+  const root = d3.hierarchy(tree, d => d.c).sum(d => d.own).sort((a, b) => b.value - a.value);
+  d3.partition().size([H, root.height + 1])(root);
+  root.each(d => d.cur = d);
+
+  const g = svg.append("g");
+  const cell = g.selectAll("g").data(root.descendants()).join("g");
+  const rect = cell.append("rect")
+    .attr("fill", d => d.data.rest ? "var(--shared)" : `var(${libOf(d.data.n)})`)
+    .attr("fill-opacity", d => d.data.rest ? 1 : Math.max(0.55, 1 - d.depth * 0.04))
+    .on("click", (e, d) => zoom(d.children ? d : d.parent || d, d));
+  cell.append("title").text(d => `${d.data.n}\n${fmt(d.data.L)} lines owned · ${fmt(d.data.M)} modules`);
+  const label = cell.append("text").attr("dy", "0.32em")
+    .attr("fill", d => d.data.rest ? "var(--shared-fg)" : "#fff")
+    .attr("font-weight", d => d.data.rest ? 400 : 500);
+
+  let focus = root, selected = root;
+  function layout(p) {
+    const dx = W / COLS;
+    root.each(d => d.t = {
+      x0: (d.y0 - p.y0) * dx, x1: (d.y1 - p.y0) * dx,
+      y0: (d.x0 - p.x0) / (p.x1 - p.x0) * H, y1: (d.x1 - p.x0) / (p.x1 - p.x0) * H });
+  }
+  function render(animate) {
+    const tr = animate ? cell.transition().duration(550) : cell;
+    (animate ? tr : cell).attr("transform", d => `translate(${d.t.x0},${d.t.y0})`);
+    (animate ? rect.transition().duration(550) : rect)
+      .attr("width", d => Math.max(0, d.t.x1 - d.t.x0 - 1)).attr("height", d => Math.max(0, d.t.y1 - d.t.y0 - 1));
+    label.attr("x", 6).attr("y", d => Math.max(0, (d.t.y1 - d.t.y0) / 2))
+      .text(d => {
+        const h = d.t.y1 - d.t.y0, w = d.t.x1 - d.t.x0;
+        if (h < 13 || w < 40 || d.t.x0 < 0 || d.t.x0 >= W) return "";
+        const s = short(d.data.n), max = Math.floor((w - 10) / 6.7);
+        const full = h > 26 ? `${s}` : s;
+        return full.length > max ? full.slice(0, Math.max(1, max - 1)) + "…" : full;
+      });
+    cell.classed("sel", d => d === selected);
+  }
+  function zoom(p, sel) {
+    focus = p; selected = sel || p;
+    layout(p); render(true); crumbs(); panel(selected);
+  }
+  function crumbs() {
+    const el = document.getElementById("crumbs"); el.innerHTML = "";
+    focus.ancestors().reverse().forEach((a, i, arr) => {
+      if (i) el.insertAdjacentHTML("beforeend", `<span class="sep">›</span>`);
+      if (i === arr.length - 1) el.insertAdjacentHTML("beforeend", `<span class="cur">${short(a.data.n)}</span>`);
+      else { const b = document.createElement("button"); b.textContent = short(a.data.n); b.onclick = () => zoom(a); el.append(b); }
+    });
+  }
+  function panel(d) {
+    const n = d.data, el = document.getElementById("panel");
+    const kids = (d.children || []).slice(0, 40);
+    const link = n.rest ? "" :
+      `<a href="https://github.com/leanprover-community/riemann-hypothesis/blob/${COMMIT}/src/${encodeURI(n.n.replaceAll(".", "/"))}.lean" target="_blank" rel="noopener">Open source on GitHub ↗</a>`;
+    el.innerHTML = `
+      <div><div class="eyebrow">${n.rest ? "Bundle" : n.n.split(".")[0]}</div><h2>${short(n.n)}</h2>
+      ${n.rest ? "" : `<div class="path">${n.n}</div>`}</div>
+      <div><div class="bar"><div style="width:${(n.L / total * 100).toFixed(2)}%"></div></div></div>
+      <dl class="kv">
+        <dt>Share of proof owned</dt><dd>${pct(n.L / total)}</dd>
+        <dt>Lines owned</dt><dd>${fmt(n.L)}</dd>
+        <dt>Modules owned</dt><dd>${fmt(n.M)}</dd>
+        <dt>Declarations owned</dt><dd>${fmt(n.D)}</dd>
+        ${n.rest ? "" : `<dt>Own lines</dt><dd>${fmt(n.own)}</dd><dt>Imported by</dt><dd>${fmt(n.in)} module${n.in === 1 ? "" : "s"}</dd>`}
+      </dl>
+      ${n.rest ? `<p class="note">These subtrees are each under 4,000 lines, so they are grouped into one box. Together they hold the code this owner controls but no smaller lemma does.</p>` : ""}
+      ${kids.length ? `<div><div class="eyebrow" style="margin-bottom:6px">Largest owned parts</div><div class="kids" id="kids"></div></div>` : ""}
+      ${link}`;
+    if (kids.length) {
+      const k = document.getElementById("kids");
+      kids.forEach(c => {
+        const b = document.createElement("button");
+        b.innerHTML = `<span>${short(c.data.n)}</span><em>${pct(c.data.L / total)}</em>`;
+        b.onclick = () => zoom(c.children ? c : d, c);
+        k.append(b);
+      });
+    }
+  }
+  layout(root); render(false); crumbs();
+  // open one level down so the first frame shows the interesting split
+  const mc = root.children && root.children[0];
+  if (mc) { focus = mc; selected = mc; layout(mc); render(false); crumbs(); panel(mc); } else panel(root);
+}).catch(() => {
+  document.getElementById("panel").innerHTML = `<p class="note">The data file did not load. Reload the page to try again.</p>`;
+});
+</script>

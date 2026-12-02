@@ -1,0 +1,1196 @@
+<meta charset="utf-8">
+<title>RH Proof Import Web</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Spectral:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: a full-height canvas of the import web with a narrow control rail on the right (drawer on phones); hover card floats near the cursor. */
+:root {
+  --bg: #eef0f6; --surface: #ffffff; --fg: #1b2033; --muted: #5d6480; --line: #d6d9e6;
+  --canvas: #f7f8fc; --accent: #3b4fd8; --bar: rgb(59 79 216 / .14); --out: #0f8f8a; --in: #c46a12; --sel: #1b2033;
+  --font-display: "Spectral", Georgia, serif;
+  --font-body: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0e15; --surface: #151824; --fg: #e6e8f2; --muted: #969cb6; --line: #272b3d;
+  --canvas: #07080d; --accent: #8d9bff; --bar: rgb(141 155 255 / .2); --out: #3fd6c8; --in: #ffad4d; --sel: #ffffff; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0c0e15; --surface: #151824; --fg: #e6e8f2; --muted: #969cb6; --line: #272b3d;
+  --canvas: #07080d; --accent: #8d9bff; --bar: rgb(141 155 255 / .2); --out: #3fd6c8; --in: #ffad4d; --sel: #ffffff; color-scheme: dark }
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+html, body { height: 100% }
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 13px; line-height: 1.45; overflow: hidden }
+.app { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-rows: auto minmax(0, 1fr) }
+header { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; padding-block: 10px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); border-bottom: 1px solid var(--line); background: var(--surface) }
+h1 { font-family: var(--font-display); font-size: 20px; margin: 0; font-weight: 700 }
+header p { margin: 0; color: var(--muted); min-width: 0 }
+.stage { position: relative; min-width: 0; min-height: 0; background: var(--canvas) }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab }
+canvas.dragging { cursor: grabbing }
+.warn { position: absolute; left: 12px; right: 12px; top: 10px; background: var(--surface); border: 1px solid var(--in); color: var(--fg); border-radius: 6px; padding: 8px 10px; font-size: 12px; max-width: 70ch }
+.warn code { font: 11px var(--font-mono) }
+.hud { position: absolute; left: 12px; bottom: 10px; font: 11px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums; pointer-events: none; display: flex; gap: 14px; flex-wrap: wrap }
+.msg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); font-size: 14px }
+.msg div { max-width: 46ch }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; max-width: min(380px, 80%); box-shadow: 0 6px 24px rgb(0 0 0 / .18); font-size: 12px }
+.tip b { font-family: var(--font-mono); font-weight: 500; overflow-wrap: anywhere; display: block }
+.tip .path { font: 10.5px var(--font-mono); color: var(--muted); overflow-wrap: anywhere; margin-bottom: 4px }
+.tip .row { display: flex; gap: 12px; flex-wrap: wrap; font-variant-numeric: tabular-nums }
+.tip .k-out { color: var(--out) } .tip .k-in { color: var(--in) }
+aside { border-left: 1px solid var(--line); background: var(--surface); overflow-y: auto; padding: 14px 16px 24px; display: grid; gap: 16px; align-content: start; min-width: 0 }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 8px; min-width: 0 }
+legend { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; padding: 0 }
+label.ctl { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: center }
+label.ctl output { font: 11px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums }
+label.ctl input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent) }
+select, input[type=search] { width: 100%; font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--bg); color: var(--fg) }
+.check { display: flex; gap: 8px; align-items: center }
+.check input { accent-color: var(--accent) }
+.btns { display: flex; gap: 6px; flex-wrap: wrap }
+button { font: inherit; font-weight: 500; padding: 6px 10px; border-radius: 5px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface) }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
+.legend { display: grid; gap: 3px; font-size: 12px }
+.legend div { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center }
+.legend i { width: 10px; height: 10px; border-radius: 50% }
+.legend span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.legend em { font-style: normal; color: var(--muted); font: 11px var(--font-mono); font-variant-numeric: tabular-nums }
+.ramp { height: 8px; border-radius: 4px }
+.results { display: grid; gap: 1px; max-height: 180px; overflow-y: auto }
+.results button { text-align: left; border: 0; background: none; padding: 3px 4px; font: 11.5px var(--font-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.results button:hover { background: var(--bg) }
+.sel { display: grid; gap: 6px; font-size: 12px }
+.sel b { font-family: var(--font-mono); font-weight: 500; overflow-wrap: anywhere }
+.sel a { color: var(--accent) }
+.note { color: var(--muted); font-size: 12px }
+.pill { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px }
+.toggle-panel { display: none }
+.snaps { display: grid; gap: 4px }
+.snaps button { display: grid; gap: 1px; text-align: left; padding: 6px 9px; font-weight: 400 }
+.snaps button b { font-weight: 600 }
+.snaps button span { font: 11px var(--font-mono); color: var(--muted); font-variant-numeric: tabular-nums }
+.snaps button[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent) }
+.snaps button.busy span::after { content: " · loading…" }
+#lassoCv { pointer-events: none }
+.lasso-btn { position: absolute; left: max(12px, env(safe-area-inset-left, 0px)); top: 10px; z-index: 3; background: var(--surface) }
+.lasso-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent) }
+.lasso { display: grid; gap: 10px; font-size: 12px; min-width: 0 }
+.lasso .eyebrow { font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted) }
+.lasso .head b { font-family: var(--font-display); font-size: 17px }
+.lasso .sub { font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin-bottom: 3px }
+.words { display: grid; gap: 2px }
+.words button { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: baseline; text-align: left; border: 0; border-radius: 4px; padding: 3px 6px; font: 12px var(--font-mono); background-repeat: no-repeat }
+.words button em { font-style: normal; color: var(--muted); font-size: 10.5px; font-variant-numeric: tabular-nums; white-space: nowrap }
+.words button[aria-pressed="true"] { outline: 1.5px solid var(--accent) }
+.tally { display: grid; gap: 2px }
+.tally div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px }
+.tally span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.tally em { font-style: normal; color: var(--muted); font: 11px var(--font-mono); font-variant-numeric: tabular-nums }
+.lasso details summary { cursor: pointer; color: var(--accent) }
+.lasso details div { font: 11px var(--font-mono); max-height: 200px; overflow: auto; display: grid; gap: 1px; margin-top: 4px }
+.lasso .wordnote { color: var(--muted) }
+kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; background: var(--bg) }
+@media (max-width: 760px) {
+  .app { grid-template-columns: minmax(0, 1fr) }
+  aside { position: fixed; right: 0; top: 0; bottom: 0; width: min(320px, 88vw); z-index: 5; transform: translateX(100%); transition: transform .2s; padding-top: calc(14px + env(safe-area-inset-top, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+  aside.open { transform: none; box-shadow: -8px 0 30px rgb(0 0 0 / .3) }
+  .toggle-panel { display: inline-block; position: absolute; right: max(12px, env(safe-area-inset-right, 0px)); top: 10px; z-index: 4 }
+}
+@media (prefers-reduced-motion: reduce) { aside { transition: none } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>The import web</h1>
+    <p>Every module in the Lean proof of the Riemann Hypothesis, laid out by its imports. Foundations sit at the top and the final theorem at the bottom. Hover a node to see what it imports and what imports it.</p>
+  </header>
+  <div class="stage" id="stage">
+    <canvas id="cv" aria-label="Force-directed layout of the proof's module import graph"></canvas>
+    <canvas id="lassoCv" style="position:absolute;inset:0;width:100%;height:100%"></canvas>
+    <button class="lasso-btn" id="lassoBtn" aria-pressed="false" title="Or hold Shift and drag on the graph">Lasso</button>
+    <div class="msg" id="msg"><div>Loading the import graph…</div></div>
+    <div class="tip" id="tip" hidden></div>
+    <div class="hud" id="hud"></div>
+    <button class="toggle-panel" id="togglePanel" aria-controls="panel">Controls</button>
+  </div>
+  <aside id="panel">
+    <fieldset>
+      <legend>Snapshot</legend>
+      <div class="snaps" id="snaps"></div>
+      <label class="check"><input type="checkbox" id="keepPos" checked> Keep node positions when switching</label>
+      <p class="note" id="snapNote"></p>
+      <p class="note">Press <kbd>[</kbd> and <kbd>]</kbd> to step through snapshots.</p>
+    </fieldset>
+    <fieldset>
+      <legend>Find a module</legend>
+      <input type="search" id="search" placeholder="e.g. MainConclusion, Rallis, ChowlaSelberg" autocomplete="off">
+      <div class="results" id="results"></div>
+    </fieldset>
+    <div class="sel" id="selection" hidden></div>
+    <div class="lasso" id="lasso" hidden></div>
+    <fieldset>
+      <legend>Simulation</legend>
+      <div class="btns">
+        <button class="primary" id="run">Pause</button>
+        <button id="reheat">Reheat</button>
+        <button id="reset">New seed</button>
+        <button id="fit">Fit view</button>
+      </div>
+      <label class="ctl">Energy (alpha)<output id="o-alpha"></output><input type="range" id="alpha" min="0" max="1" step="0.001"></label>
+      <label class="check"><input type="checkbox" id="cool" checked> Cool down over time</label>
+      <label class="ctl">Steps per frame<output id="o-steps"></output><input type="range" id="steps" min="1" max="16" step="1" value="6"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Forces</legend>
+      <label class="ctl">Repulsion<output id="o-charge"></output><input type="range" id="charge" min="0" max="200" step="1" value="20"></label>
+      <label class="check"><input type="checkbox" id="chargeBySize" checked> Bigger nodes push harder</label>
+      <label class="ctl">Link strength<output id="o-linkK"></output><input type="range" id="linkK" min="0" max="2" step="0.01" value="1"></label>
+      <label class="ctl" style="grid-template-columns:1fr">Link strength rule
+        <select id="linkMode">
+          <option value="0">1 / smaller degree (d3 default)</option>
+          <option value="1">1 / sum of degrees</option>
+          <option value="2">1 / (√deg + √deg)</option>
+          <option value="3">Constant</option>
+        </select></label>
+      <label class="ctl" style="grid-template-columns:1fr">Link length rule
+        <select id="distMode">
+          <option value="0">Constant</option>
+          <option value="1">Sum of radii + length</option>
+          <option value="2">Grows with √degree</option>
+        </select></label>
+      <label class="ctl">Link length<output id="o-linkDist"></output><input type="range" id="linkDist" min="1" max="200" step="1" value="30"></label>
+      <label class="ctl">Collision<output id="o-collide"></output><input type="range" id="collide" min="0" max="1" step="0.01" value="0.9"></label>
+      <label class="ctl">Collision padding<output id="o-pad"></output><input type="range" id="pad" min="0" max="6" step="0.1" value="0.5"></label>
+      <label class="ctl">Gravity<output id="o-gravity"></output><input type="range" id="gravity" min="0" max="0.1" step="0.001" value="0.01"></label>
+      <label class="ctl">Friction<output id="o-decay"></output><input type="range" id="decay" min="0.05" max="0.9" step="0.01" value="0.4"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Top-to-bottom ordering</legend>
+      <label class="ctl">Pull toward layers<output id="o-layerK"></output><input type="range" id="layerK" min="0" max="1" step="0.005" value="0.3"></label>
+      <label class="ctl" style="grid-template-columns:1fr">Layer rule
+        <select id="layerBy">
+          <option value="height">Foundations on top (longest path down to Mathlib)</option>
+          <option value="depth">By distance from Main (longest import path)</option>
+        </select></label>
+      <label class="ctl">Layer spacing<output id="o-layerGap"></output><input type="range" id="layerGap" min="5" max="400" step="1" value="200"></label>
+      <label class="ctl">Keep imports above importers<output id="o-orderK"></output><input type="range" id="orderK" min="0" max="1" step="0.01" value="1"></label>
+      <label class="ctl">Minimum drop per import<output id="o-orderSep"></output><input type="range" id="orderSep" min="0" max="200" step="1" value="40"></label>
+      <p class="note" id="layerNote"></p>
+    </fieldset>
+    <fieldset>
+      <legend>Appearance</legend>
+      <label class="ctl">Link opacity<output id="o-linkAlpha"></output><input type="range" id="linkAlpha" min="0" max="0.3" step="0.005" value="0"></label>
+      <label class="ctl" style="grid-template-columns:1fr">Link color
+        <select id="linkColor">
+          <option value="node">Same as the importing module</option>
+          <option value="neutral">Neutral</option>
+        </select></label>
+      <label class="ctl" style="grid-template-columns:1fr">Color by
+        <select id="colorBy">
+          <option value="branch">Owning branch (dominator tree)</option>
+          <option value="layer">Layer (top to bottom)</option>
+          <option value="lib">Library</option>
+          <option value="indeg">Number of importers</option>
+        </select></label>
+      <div class="legend" id="legend"></div>
+      <label class="ctl" style="grid-template-columns:1fr">Size by
+        <select id="sizeBy">
+          <option value="lines">Lines of code</option>
+          <option value="indeg">Number of importers</option>
+          <option value="uniform">Same size</option>
+        </select></label>
+      <label class="ctl">Size scale<output id="o-sizeK"></output><input type="range" id="sizeK" min="0.2" max="8" step="0.1" value="3"></label>
+      <label class="ctl">Minimum node size (px)<output id="o-minPx"></output><input type="range" id="minPx" min="0.3" max="3" step="0.1" value="0.8"></label>
+    </fieldset>
+    <p class="note">The layout runs entirely on the GPU: compute shaders bucket nodes into a 256×256 grid, build a mass pyramid, and sum exact near-field forces plus a multilevel far-field approximation every step. Links are hidden until you raise Link opacity; hover shows a node's <span class="pill" style="background:var(--out)"></span>imports and <span class="pill" style="background:var(--in)"></span>importers.</p>
+  </aside>
+</div>
+
+<script type="module">
+// ---------- constants ----------
+const G = 256, LEVELS = 8, CELLS = G * G;
+const LEVEL_OFF = []; { let o = 0; for (let l = 0; l < LEVELS; l++) { LEVEL_OFF.push(o); o += (G >> l) ** 2; } LEVEL_OFF.push(o); }
+const PYR = LEVEL_OFF[LEVELS];
+const NONE = 0xffffffff;
+const $ = id => document.getElementById(id);
+const msg = t => { $("msg").hidden = !t; if (t) $("msg").firstElementChild.innerHTML = t; };
+
+// ---------- WGSL ----------
+const COMMON = /* wgsl */`
+const G: u32 = ${G}u;
+struct Params { n: u32, alpha: f32, charge: f32, linkK: f32, linkMode: u32, distMode: u32, linkDist: f32, collide: f32,
+  gravity: f32, decay: f32, dragIdx: u32, maxV: f32, dragPos: vec2f, minD2: f32, pad: f32, rmax: f32, layerK: f32, orderK: f32, orderSep: f32 }
+struct Grid { origin: vec2f, cell: f32, inv: f32 }
+fn levOff(l: u32) -> u32 { var o = 0u; for (var k = 0u; k < l; k++) { let g = G >> k; o += g * g; } return o; }
+fn cellOf(p: vec2f, g: Grid) -> vec2u { return vec2u(clamp(vec2i(floor((p - g.origin) * g.inv)), vec2i(0), vec2i(i32(G) - 1))); }
+fn fkey(f: f32) -> i32 { let b = bitcast<i32>(f); return select(b, b ^ 0x7fffffff, b < 0); }
+fn unkey(k: i32) -> f32 { return bitcast<f32>(select(k, k ^ 0x7fffffff, k < 0)); }
+`;
+
+const SIM = COMMON + /* wgsl */`
+@group(0) @binding(0) var<uniform> P: Params;
+@group(0) @binding(1) var<storage, read_write> state: array<vec4f>;      // pos.xy, vel.zw
+@group(0) @binding(2) var<storage, read_write> grid: Grid;
+@group(0) @binding(3) var<storage, read_write> bbox: array<atomic<i32>, 4>;
+@group(0) @binding(4) var<storage, read_write> counts: array<atomic<u32>>;
+@group(0) @binding(5) var<storage, read_write> cellRank: array<vec2u>;    // cell, rank
+@group(0) @binding(6) var<storage, read_write> start: array<u32>;        // CELLS + 1
+@group(0) @binding(7) var<storage, read_write> blockSums: array<u32>;
+
+var<workgroup> wmin: array<atomic<i32>, 2>;
+var<workgroup> wmax: array<atomic<i32>, 2>;
+@compute @workgroup_size(256) fn bboxReduce(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_index) li: u32) {
+  if (li == 0u) { atomicStore(&wmin[0], 0x7fffffff); atomicStore(&wmin[1], 0x7fffffff); atomicStore(&wmax[0], -0x7fffffff); atomicStore(&wmax[1], -0x7fffffff); }
+  workgroupBarrier();
+  if (gid.x < P.n) {
+    let p = state[gid.x].xy;
+    atomicMin(&wmin[0], fkey(p.x)); atomicMin(&wmin[1], fkey(p.y));
+    atomicMax(&wmax[0], fkey(p.x)); atomicMax(&wmax[1], fkey(p.y));
+  }
+  workgroupBarrier();
+  if (li == 0u) {
+    atomicMin(&bbox[0], atomicLoad(&wmin[0])); atomicMin(&bbox[1], atomicLoad(&wmin[1]));
+    atomicMax(&bbox[2], atomicLoad(&wmax[0])); atomicMax(&bbox[3], atomicLoad(&wmax[1]));
+  }
+}
+@compute @workgroup_size(1) fn finalize() {
+  let mn = vec2f(unkey(atomicLoad(&bbox[0])), unkey(atomicLoad(&bbox[1])));
+  let mx = vec2f(unkey(atomicLoad(&bbox[2])), unkey(atomicLoad(&bbox[3])));
+  let c = (mn + mx) * 0.5;
+  let size = max(max(mx.x - mn.x, mx.y - mn.y) * 1.002, 1.0);
+  grid.origin = c - vec2f(size * 0.5);
+  grid.cell = size / f32(G);
+  grid.inv = f32(G) / size;
+  atomicStore(&bbox[0], 0x7fffffff); atomicStore(&bbox[1], 0x7fffffff);
+  atomicStore(&bbox[2], -0x7fffffff); atomicStore(&bbox[3], -0x7fffffff);
+}
+@compute @workgroup_size(256) fn clearCounts(@builtin(global_invocation_id) gid: vec3u) {
+  if (gid.x < G * G) { atomicStore(&counts[gid.x], 0u); }
+}
+@compute @workgroup_size(256) fn count(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x; if (i >= P.n) { return; }
+  let c = cellOf(state[i].xy, grid);
+  let ci = c.y * G + c.x;
+  cellRank[i] = vec2u(ci, atomicAdd(&counts[ci], 1u));
+}
+var<workgroup> sc: array<u32, 256>;
+@compute @workgroup_size(256) fn scanA(@builtin(global_invocation_id) gid: vec3u, @builtin(local_invocation_index) li: u32, @builtin(workgroup_id) wg: vec3u) {
+  let v = atomicLoad(&counts[gid.x]);
+  sc[li] = v;
+  workgroupBarrier();
+  for (var off = 1u; off < 256u; off = off << 1u) {
+    var t = 0u;
+    if (li >= off) { t = sc[li - off]; }
+    workgroupBarrier();
+    sc[li] += t;
+    workgroupBarrier();
+  }
+  start[gid.x] = sc[li] - v;
+  if (li == 255u) { blockSums[wg.x] = sc[255]; }
+}
+@compute @workgroup_size(256) fn scanB(@builtin(local_invocation_index) li: u32) {
+  let v = blockSums[li];
+  sc[li] = v;
+  workgroupBarrier();
+  for (var off = 1u; off < 256u; off = off << 1u) {
+    var t = 0u;
+    if (li >= off) { t = sc[li - off]; }
+    workgroupBarrier();
+    sc[li] += t;
+    workgroupBarrier();
+  }
+  blockSums[li] = sc[li] - v;
+}
+@compute @workgroup_size(256) fn scanC(@builtin(global_invocation_id) gid: vec3u, @builtin(workgroup_id) wg: vec3u) {
+  start[gid.x] += blockSums[wg.x];
+  if (gid.x == 0u) { start[G * G] = P.n; }
+}
+`;
+
+const SIM2 = COMMON + /* wgsl */`
+@group(0) @binding(0) var<uniform> P: Params;
+@group(0) @binding(1) var<storage, read_write> state: array<vec4f>;
+@group(0) @binding(2) var<storage, read> grid: Grid;
+@group(0) @binding(3) var<storage, read> cellRank: array<vec2u>;
+@group(0) @binding(4) var<storage, read> start: array<u32>;
+@group(0) @binding(5) var<storage, read_write> sorted: array<vec4f>;    // x, y, r, w
+@group(0) @binding(6) var<storage, read_write> idxSlot: array<u32>;     // [0,n): node at slot, [n,2n): slot of node
+@group(0) @binding(7) var<storage, read_write> pyr: array<vec4f>;
+@group(0) @binding(8) var<storage, read> nodeRW: array<vec2f>;         // radius, charge weight
+@group(0) @binding(9) var<storage, read> csr: array<u32>;              // [0,n]: offsets, then neighbours
+@group(0) @binding(10) var<uniform> level: vec4u;
+@group(0) @binding(11) var<storage, read> layerY: array<f32>;   // target height in the DAG ordering
+
+@compute @workgroup_size(256) fn scatter(@builtin(global_invocation_id) gid: vec3u) {
+  let i = gid.x; if (i >= P.n) { return; }
+  let cr = cellRank[i];
+  let s = start[cr.x] + cr.y;
+  sorted[s] = vec4f(state[i].xy, nodeRW[i]);
+  idxSlot[s] = i;
+  idxSlot[P.n + i] = s;
+}
+@compute @workgroup_size(256) fn mass0(@builtin(global_invocation_id) gid: vec3u) {
+  let ci = gid.x; if (ci >= G * G) { return; }
+  var acc = vec3f(0.0);
+  for (var k = start[ci]; k < start[ci + 1u]; k++) {
+    let s = sorted[k];
+    acc += vec3f(s.xy * s.w, s.w);
+  }
+  pyr[ci] = vec4f(acc, 0.0);
+}
+@compute @workgroup_size(256) fn massUp(@builtin(global_invocation_id) gid: vec3u) {
+  let l = level.x; let g = G >> l; let idx = gid.x;
+  if (idx >= g * g) { return; }
+  let x = idx % g; let y = idx / g; let gc = g * 2u; let oc = levOff(l - 1u);
+  let a = pyr[oc + (2u * y) * gc + 2u * x] + pyr[oc + (2u * y) * gc + 2u * x + 1u]
+        + pyr[oc + (2u * y + 1u) * gc + 2u * x] + pyr[oc + (2u * y + 1u) * gc + 2u * x + 1u];
+  pyr[levOff(l) + idx] = a;
+}
+fn linkStrength(di: f32, dj: f32) -> f32 {
+  switch P.linkMode {
+    case 0u: { return 1.0 / min(di, dj); }
+    case 1u: { return 1.0 / (di + dj); }
+    case 2u: { return 1.0 / (sqrt(di) + sqrt(dj)); }
+    default: { return 1.0; }
+  }
+}
+fn linkLength(di: f32, dj: f32, ri: f32, rj: f32) -> f32 {
+  switch P.distMode {
+    case 1u: { return ri + rj + P.linkDist; }
+    case 2u: { return P.linkDist * 0.25 * (sqrt(di) + sqrt(dj)); }
+    default: { return P.linkDist; }
+  }
+}
+@compute @workgroup_size(256) fn forces(@builtin(global_invocation_id) gid: vec3u) {
+  let s = gid.x; if (s >= P.n) { return; }
+  let i = idxSlot[s];
+  let me = sorted[s];
+  let p = me.xy; let ri = me.z;
+  let gr = grid;
+  let c = cellOf(p, gr);
+  var f = vec2f(0.0);     // alpha-scaled forces
+  var col = vec2f(0.0);   // collision displacement
+  // near field: exact repulsion in the 3x3 block of fine cells; collisions search as far as the
+  // largest possible overlap reaches, so big dots never miss a neighbour in a farther cell
+  let R = clamp(i32(ceil((ri + P.rmax + P.pad) * gr.inv)), 1, 6);
+  for (var dy = -R; dy <= R; dy++) {
+    let y = i32(c.y) + dy; if (y < 0 || y >= i32(G)) { continue; }
+    for (var dx = -R; dx <= R; dx++) {
+      let x = i32(c.x) + dx; if (x < 0 || x >= i32(G)) { continue; }
+      let inner = abs(dx) <= 1 && abs(dy) <= 1;
+      let ci = u32(y) * G + u32(x);
+      for (var k = start[ci]; k < start[ci + 1u]; k++) {
+        if (k == s) { continue; }
+        let o = sorted[k];
+        var d = o.xy - p;
+        var l2 = dot(d, d);
+        if (l2 < 1e-6) { let h = f32((k * 2654435761u + s) & 1023u) / 1023.0 * 6.2831853; d = vec2f(cos(h), sin(h)) * 1e-3; l2 = 1e-6; }
+        if (inner) { f += d * (P.charge * o.w / max(l2, P.minD2)); }
+        let rr = ri + o.z + P.pad;
+        if (l2 < rr * rr) {
+          let l = sqrt(l2);
+          let rj2 = o.z * o.z;
+          col -= d * ((rr - l) / l) * (rj2 / (ri * ri + rj2)) * P.collide;
+        }
+      }
+    }
+  }
+  // far field: multilevel interaction lists over the mass pyramid
+  for (var l = 0u; l < ${LEVELS - 1}u; l++) {
+    let g = i32(G >> l);
+    let a = vec2i(c >> vec2u(l));
+    let par = a >> vec2u(1u);
+    let off = levOff(l);
+    for (var y = max(0, 2 * par.y - 2); y <= min(g - 1, 2 * par.y + 3); y++) {
+      for (var x = max(0, 2 * par.x - 2); x <= min(g - 1, 2 * par.x + 3); x++) {
+        if (abs(x - a.x) <= 1 && abs(y - a.y) <= 1) { continue; }
+        let m = pyr[off + u32(y * g + x)];
+        if (m.z <= 0.0) { continue; }
+        let d = m.xy / m.z - p;
+        f += d * (P.charge * m.z / max(dot(d, d), P.minD2));
+      }
+    }
+  }
+  // springs
+  let b = csr[i]; let e = csr[i + 1u];
+  let di = f32(e - b);
+  var lo = -3.0e38; var hi = 3.0e38;   // allowed height band: below every import, above every importer
+  for (var k = b; k < e; k++) {
+    let raw = csr[k];
+    let j = raw & 0x7fffffffu;
+    let iImportsJ = (raw >> 31u) == 1u;
+    let o = sorted[idxSlot[P.n + j]];
+    let dj = f32(csr[j + 1u] - csr[j]);
+    let d = o.xy - p;
+    let l = max(length(d), 1e-3);
+    let share = dj / (di + dj);
+    f += d * ((l - linkLength(di, dj, ri, o.z)) / l * P.linkK * linkStrength(di, dj) * share);
+    // larger y is lower: an importer must sit at least orderSep below what it imports
+    if (iImportsJ) { lo = max(lo, o.y + P.orderSep); } else { hi = min(hi, o.y - P.orderSep); }
+  }
+  f -= p * P.gravity;
+  if (P.layerK > 0.0) { f.y += (layerY[i] - p.y) * P.layerK; }
+  let st = state[i];
+  var v = (st.zw + f * P.alpha + col + vec2f(0.0)) * (1.0 - P.decay);
+  let sp = length(v);
+  if (sp > P.maxV) { v *= P.maxV / sp; }
+  var np = p + v;
+  // projection: move toward the allowed band (orderK = 1 enforces it every step)
+  if (P.orderK > 0.0) {
+    let ty = select(clamp(np.y, lo, hi), 0.5 * (lo + hi), lo > hi);
+    if (ty != np.y) { np.y = mix(np.y, ty, P.orderK); v.y *= 1.0 - P.orderK; }
+  }
+  if (P.layerK >= 0.999) { np.y = layerY[i]; v.y = 0.0; }   // pull at maximum snaps to exact layers
+  if (i == P.dragIdx) { np = P.dragPos; v = vec2f(0.0); }
+  state[i] = vec4f(np, v);
+}
+`;
+
+const RENDER = /* wgsl */`
+struct View { center: vec2f, scale: f32, dim: f32, size: vec2f, minPx: f32, hiCount: u32, colOut: vec4f, colIn: vec4f, colSel: vec4f, edge: vec4f, edgeMode: u32, e1: u32, e2: u32, e3: u32 }
+@group(0) @binding(0) var<uniform> V: View;
+@group(0) @binding(1) var<storage, read> state: array<vec4f>;
+@group(0) @binding(2) var<storage, read> rad: array<f32>;
+@group(0) @binding(3) var<storage, read> color: array<u32>;
+@group(0) @binding(4) var<storage, read> hi: array<u32>;
+struct VO { @builtin(position) pos: vec4f, @location(0) uv: vec2f, @location(1) rpx: f32, @location(2) col: vec4f }
+const CORNERS = array<vec2f, 6>(vec2f(-1, -1), vec2f(1, -1), vec2f(-1, 1), vec2f(-1, 1), vec2f(1, -1), vec2f(1, 1));
+fn toClip(p: vec2f) -> vec2f { return (p - V.center) * V.scale / (V.size * 0.5) * vec2f(1.0, -1.0); }
+fn dot_(id: u32, vi: u32, col: vec4f, minPx: f32, alphaK: f32) -> VO {
+  var o: VO;
+  let p = state[id].xy;
+  let r = rad[id] * V.scale;
+  let rp = max(r, minPx);
+  var cs = CORNERS;
+  let k = cs[vi] * (rp + 1.0);
+  o.pos = vec4f(toClip(p) + k / (V.size * 0.5) * vec2f(1.0, -1.0), 0.0, 1.0);
+  o.uv = k; o.rpx = rp;
+  let fade = min(1.0, (r * r) / (minPx * minPx));
+  o.col = vec4f(col.rgb, col.a * mix(fade, 1.0, 0.35) * alphaK);
+  return o;
+}
+@vertex fn vsNode(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
+  return dot_(ii, vi, unpack4x8unorm(color[ii]), V.minPx, 1.0 - V.dim * 0.7);
+}
+@vertex fn vsHi(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VO {
+  let e = hi[ii]; let id = e & 0x1fffffffu; let kind = e >> 29u;
+  var c = unpack4x8unorm(color[id]);
+  if (kind == 0u) { c = V.colSel; } else if (kind == 1u) { c = V.colOut; } else if (kind == 2u) { c = V.colIn; } else if (kind == 3u) { c = mix(V.colOut, V.colIn, 0.5); } else { c = vec4f(c.rgb, 1.0); }
+  var o = dot_(id, vi, c, select(select(2.5, 4.5, kind == 0u), max(V.minPx, 1.2), kind == 4u), 1.0);
+  return o;
+}
+@fragment fn fsNode(i: VO) -> @location(0) vec4f {
+  let d = length(i.uv);
+  let a = clamp(i.rpx + 0.5 - d, 0.0, 1.0) * i.col.a;
+  if (a <= 0.0) { discard; }
+  return vec4f(i.col.rgb * a, a);
+}
+struct LO { @builtin(position) pos: vec4f, @location(0) col: vec4f }
+@vertex fn vsLine(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> LO {
+  let e = hi[ii + 1u]; let id = e & 0x1fffffffu; let kind = e >> 29u;
+  let src = hi[0] & 0x1fffffffu;
+  var o: LO;
+  o.pos = vec4f(toClip(state[select(id, src, vi == 0u)].xy), 0.0, 1.0);
+  var c = select(V.colIn, V.colOut, kind == 1u);
+  o.col = vec4f(c.rgb, 0.28);
+  return o;
+}
+@fragment fn fsLine(i: LO) -> @location(0) vec4f { return vec4f(i.col.rgb * i.col.a, i.col.a); }
+@group(0) @binding(5) var<storage, read> edges: array<u32>;   // importer, imported, importer, imported, ...
+@vertex fn vsEdge(@builtin(vertex_index) vi: u32) -> LO {
+  var o: LO;
+  let id = edges[vi];
+  o.pos = vec4f(toClip(state[id].xy), 0.0, 1.0);
+  let src = edges[vi & ~1u];
+  var c = V.edge.rgb;
+  if (V.edgeMode == 1u) { c = unpack4x8unorm(color[src]).rgb; }
+  o.col = vec4f(c, V.edge.a * (1.0 - V.dim * 0.85));
+  return o;
+}
+`;
+
+// ---------- data ----------
+// Snapshots are inlined by build_standalone.py as base64 gzip blobs, with a manifest listing them oldest first.
+const MANIFEST = JSON.parse(document.getElementById("snap-manifest").textContent);
+const b64bytes = id => {
+  const t = document.getElementById(id).textContent.trim();
+  if (Uint8Array.fromBase64) return Uint8Array.fromBase64(t);
+  const bin = atob(t), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return u;
+};
+const gunzip = bytes => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip")));
+const snapCache = new Map();
+async function loadSnap(id) {
+  if (!snapCache.has(id)) snapCache.set(id, (async () => {
+    const [graph, eb] = await Promise.all([gunzip(b64bytes(`snap-${id}-g`)).json(), gunzip(b64bytes(`snap-${id}-e`)).arrayBuffer()]);
+    return prepare(graph, new Uint32Array(eb));
+  })());
+  return snapCache.get(id);
+}
+
+// Everything derived from one snapshot's graph, computed on the CPU once and cached.
+function prepare(graph, E) {
+  const N = graph.names.length, M = E.length / 2;
+  const outDeg = new Uint32Array(N), inDeg = new Uint32Array(N);
+  for (let k = 0; k < M; k++) { outDeg[E[2 * k]]++; inDeg[E[2 * k + 1]]++; }
+  const csr = new Uint32Array(N + 1 + 2 * M);
+  const outOff = new Uint32Array(N + 1), inOff = new Uint32Array(N + 1);
+  for (let i = 0; i < N; i++) { csr[i + 1] = csr[i] + outDeg[i] + inDeg[i]; outOff[i + 1] = outOff[i] + outDeg[i]; inOff[i + 1] = inOff[i] + inDeg[i]; }
+  const outN = new Uint32Array(M), inN = new Uint32Array(M);
+  { const fill = new Uint32Array(N), fo = new Uint32Array(N), fi = new Uint32Array(N);
+    for (let k = 0; k < M; k++) {
+      const a = E[2 * k], b = E[2 * k + 1];
+      csr[N + 1 + csr[a] + fill[a]++] = (b | 0x80000000) >>> 0; csr[N + 1 + csr[b] + fill[b]++] = a;   // high bit: a imports b
+      outN[outOff[a] + fo[a]++] = b; inN[inOff[b] + fi[b]++] = a;
+    }
+    for (let i = 0; i <= N; i++) csr[i] += N + 1; }
+  // Kahn topological order (importer before imported), then longest paths both ways
+  const height = new Uint16Array(N), depth = new Uint16Array(N);
+  { const rem = Uint32Array.from(inDeg), order = new Uint32Array(N); let h = 0, t = 0;
+    for (let i = 0; i < N; i++) if (!rem[i]) order[t++] = i;
+    while (h < t) { const v = order[h++]; for (let k = outOff[v]; k < outOff[v + 1]; k++) { const w = outN[k]; if (--rem[w] === 0) order[t++] = w; } }
+    for (let q = 0; q < t; q++) { const v = order[q]; for (let k = outOff[v]; k < outOff[v + 1]; k++) { const w = outN[k]; if (depth[v] + 1 > depth[w]) depth[w] = depth[v] + 1; } }
+    for (let q = t - 1; q >= 0; q--) { const v = order[q]; for (let k = outOff[v]; k < outOff[v + 1]; k++) { const w = outN[k]; if (height[w] + 1 > height[v]) height[v] = height[w] + 1; } } }
+  let maxH = 0, maxD = 0; for (let i = 0; i < N; i++) { if (height[i] > maxH) maxH = height[i]; if (depth[i] > maxD) maxD = depth[i]; }
+  let maxIn = 0; for (let i = 0; i < N; i++) if (inDeg[i] > maxIn) maxIn = inDeg[i];
+  const nameIdx = new Map(graph.names.map((n, i) => [n, i]));
+  const lower = graph.names.map(n => n.toLowerCase());
+  const branchCount = new Array(graph.branches.length).fill(0); for (const b of graph.branch) branchCount[b]++;
+  const libCount = new Array(graph.libs.length).fill(0); for (const l of graph.lib) libCount[l]++;
+  return { graph, E, N, M, outDeg, inDeg, csr, outOff, inOff, outN, inN, height, depth, maxH, maxD, maxIn, nameIdx, lower, branchCount, libCount,
+    lines: Float32Array.from(graph.lines) };
+}
+
+// ---------- app ----------
+async function main() {
+  if (!navigator.gpu) return msg("This page needs WebGPU. Open it in a recent Chrome or Edge, or in Safari 26 or later.");
+  const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) return msg("WebGPU is available but no GPU adapter was found. Check that hardware acceleration is turned on in your browser settings.");
+  const device = await adapter.requestDevice({ requiredLimits: {
+    maxStorageBuffersPerShaderStage: Math.min(10, adapter.limits.maxStorageBuffersPerShaderStage),
+    maxStorageBufferBindingSize: adapter.limits.maxStorageBufferBindingSize,
+    maxBufferSize: adapter.limits.maxBufferSize } });
+  const info = adapter.info || {};
+  const software = adapter.isFallbackAdapter || info.isFallbackAdapter || info.type === "CPU" || /swiftshader/i.test(info.architecture || "");
+  device.lost.then(info => msg(`The GPU device was lost (${info.message || info.reason}). Reload the page to start again.`));
+
+  // GPU buffers are sized for the largest snapshot so switching only rewrites data.
+  const maxN = Math.max(...MANIFEST.map(m => m.n)), maxM = Math.max(...MANIFEST.map(m => m.m));
+  const S = GPUBufferUsage;
+  const buf = (size, usage, data) => {
+    const b = device.createBuffer({ size: Math.max(16, Math.ceil(size / 4) * 4), usage, mappedAtCreation: !!data });
+    if (data) { new data.constructor(b.getMappedRange()).set(data); b.unmap(); }
+    return b;
+  };
+  const stateB = buf(maxN * 16, S.STORAGE | S.COPY_SRC | S.COPY_DST);
+  const gridB = buf(16, S.STORAGE | S.COPY_SRC);
+  const bboxB = buf(16, S.STORAGE | S.COPY_DST | S.COPY_SRC, new Int32Array([0x7fffffff, 0x7fffffff, -0x7fffffff, -0x7fffffff]));
+  const countsB = buf(CELLS * 4, S.STORAGE);
+  const cellRankB = buf(maxN * 8, S.STORAGE);
+  const startB = buf((CELLS + 1) * 4, S.STORAGE | S.COPY_SRC);
+  const blockB = buf(256 * 4, S.STORAGE);
+  const sortedB = buf(maxN * 16, S.STORAGE);
+  const idxSlotB = buf(maxN * 8, S.STORAGE);
+  const pyrB = buf(PYR * 16, S.STORAGE);
+  const rwB = buf(maxN * 8, S.STORAGE | S.COPY_DST);
+  const layerB = buf(maxN * 4, S.STORAGE | S.COPY_DST);
+  const radB = buf(maxN * 4, S.STORAGE | S.COPY_DST);
+  const colorB = buf(maxN * 4, S.STORAGE | S.COPY_DST);
+  const csrB = buf((maxN + 1 + 2 * maxM) * 4, S.STORAGE | S.COPY_DST);
+  const hiB = buf((maxN + 1) * 4, S.STORAGE | S.COPY_DST);
+  const paramsB = buf(80, S.UNIFORM | S.COPY_DST);
+  const viewB = buf(112, S.UNIFORM | S.COPY_DST);
+  const edgeB = buf(maxM * 8, S.STORAGE | S.COPY_DST);
+  const levelBs = []; for (let l = 0; l < LEVELS; l++) levelBs.push(buf(16, S.UNIFORM, new Uint32Array([l, 0, 0, 0])));
+  const readB = [buf(maxN * 16, S.MAP_READ | S.COPY_DST), buf(maxN * 16, S.MAP_READ | S.COPY_DST)];
+
+  // ---------- pipelines ----------
+  const mod1 = device.createShaderModule({ code: SIM }), mod2 = device.createShaderModule({ code: SIM2 }), modR = device.createShaderModule({ code: RENDER });
+  for (const m of [mod1, mod2, modR]) {
+    const ci = await m.getCompilationInfo();
+    const errs = ci.messages.filter(x => x.type === "error");
+    if (errs.length) { msg("Shader error: " + errs.map(e => `${e.lineNum}:${e.linePos} ${e.message}`).join("<br>")); throw new Error(errs[0].message); }
+  }
+  const cp = (module, entryPoint) => device.createComputePipeline({ layout: "auto", compute: { module, entryPoint } });
+  const P = {};
+  for (const e of ["bboxReduce", "finalize", "clearCounts", "count", "scanA", "scanB", "scanC"]) P[e] = cp(mod1, e);
+  for (const e of ["scatter", "mass0", "massUp", "forces"]) P[e] = cp(mod2, e);
+  const ALL1 = [paramsB, stateB, gridB, bboxB, countsB, cellRankB, startB, blockB];
+  const ALL2 = [paramsB, stateB, gridB, cellRankB, startB, sortedB, idxSlotB, pyrB, rwB, csrB, null, layerB];
+  const bg = (pipe, list, used) => device.createBindGroup({ layout: pipe.getBindGroupLayout(0),
+    entries: used.map(b => ({ binding: b, resource: { buffer: list[b] } })) });
+  // bindings each entry point actually uses (auto layouts drop unused ones)
+  const B = {
+    bboxReduce: bg(P.bboxReduce, ALL1, [0, 1, 3]), finalize: bg(P.finalize, ALL1, [2, 3]), clearCounts: bg(P.clearCounts, ALL1, [4]),
+    count: bg(P.count, ALL1, [0, 1, 2, 4, 5]), scanA: bg(P.scanA, ALL1, [4, 6, 7]), scanB: bg(P.scanB, ALL1, [7]), scanC: bg(P.scanC, ALL1, [0, 6, 7]),
+    scatter: bg(P.scatter, ALL2, [0, 1, 3, 4, 5, 6, 8]), mass0: bg(P.mass0, ALL2, [4, 5, 7]),
+    forces: bg(P.forces, ALL2, [0, 1, 2, 4, 5, 6, 7, 9, 11]),
+  };
+  const massUpBGs = [];
+  for (let l = 1; l < LEVELS; l++) massUpBGs.push(device.createBindGroup({ layout: P.massUp.getBindGroupLayout(0),
+    entries: [{ binding: 7, resource: { buffer: pyrB } }, { binding: 10, resource: { buffer: levelBs[l] } }] }));
+
+  const ctx = $("cv").getContext("webgpu");
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  ctx.configure({ device, format, alphaMode: "premultiplied" });
+  const blend = { color: { srcFactor: "one", dstFactor: "one-minus-src-alpha" }, alpha: { srcFactor: "one", dstFactor: "one-minus-src-alpha" } };
+  const rp = (vs, fs, topology) => device.createRenderPipeline({ layout: "auto",
+    vertex: { module: modR, entryPoint: vs }, fragment: { module: modR, entryPoint: fs, targets: [{ format, blend }] }, primitive: { topology } });
+  const R = { node: rp("vsNode", "fsNode", "triangle-list"), hi: rp("vsHi", "fsNode", "triangle-list"), line: rp("vsLine", "fsLine", "line-list"), link: rp("vsEdge", "fsLine", "line-list") };
+  const RB = [viewB, stateB, radB, colorB, hiB, edgeB];
+  const rbg = (pipe, used) => device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: used.map(b => ({ binding: b, resource: { buffer: RB[b] } })) });
+  const RBG = { node: rbg(R.node, [0, 1, 2, 3]), hi: rbg(R.hi, [0, 1, 2, 3, 4]), line: rbg(R.line, [0, 1, 4]), link: rbg(R.link, [0, 1, 3, 5]) };
+
+  // ---------- current snapshot (reassigned on switch) ----------
+  let snap, snapId, graph, N = 0, M = 0, E, outDeg, inDeg, outOff, inOff, outN, inN, height, depth, maxH, maxD, lines;
+  let radius = new Float32Array(0), rw, colors, layerTarget, hiList, cpuPos = new Float32Array(0), gen = 0;
+  let rmax = 1;
+  const ui = Object.fromEntries([...document.querySelectorAll("aside input, aside select")].map(el => [el.id, el]));
+  const val = id => ui[id].type === "checkbox" ? ui[id].checked : (ui[id].tagName === "SELECT" ? ui[id].value : +ui[id].value);
+
+  function updateSizes() {
+    const k = val("sizeK"), by = val("sizeBy");
+    let sum = 0;
+    for (let i = 0; i < N; i++) {
+      const r = by === "lines" ? 1 + 0.12 * Math.sqrt(lines[i]) : by === "indeg" ? 1.2 + 0.45 * Math.sqrt(inDeg[i]) : 2;
+      radius[i] = r * k; sum += radius[i];
+    }
+    rmax = 0; for (let i = 0; i < N; i++) if (radius[i] > rmax) rmax = radius[i];
+    const mean = sum / N, bySize = val("chargeBySize");
+    for (let i = 0; i < N; i++) { rw[2 * i] = radius[i]; rw[2 * i + 1] = bySize ? radius[i] / mean : 1; }
+    device.queue.writeBuffer(radB, 0, radius); device.queue.writeBuffer(rwB, 0, rw);
+  }
+
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  const rgb = c => { const x = document.createElement("canvas").getContext("2d"); x.fillStyle = c; x.fillRect(0, 0, 1, 1); const d = x.getImageData(0, 0, 1, 1).data; return [d[0] / 255, d[1] / 255, d[2] / 255]; };
+  const isDark = () => document.documentElement.dataset.theme === "dark" || (document.documentElement.dataset.theme !== "light" && matchMedia("(prefers-color-scheme: dark)").matches);
+  const PAL = {
+    light: ["#3a63d6", "#d1601d", "#2b8f5e", "#8a4bc4", "#c0912a", "#c63d70", "#2a8d9c", "#7a5a2e", "#5f6fa8", "#9c3d9a"],
+    dark: ["#6f9bff", "#ff8f4f", "#52d18f", "#b98af0", "#e8bd5a", "#ff7aa8", "#55d3e3", "#d0a26a", "#9fb0ff", "#e483e0"] };
+  const SHARED = { light: "#a4a9bd", dark: "#5a6078" };
+  // one colour per branch name across every snapshot, so a branch keeps its colour when you switch
+  const branchColour = new Map();
+  for (const m of [...MANIFEST].reverse()) for (const b of m.branches) if (b.share !== null && !branchColour.has(b.name)) branchColour.set(b.name, branchColour.size % PAL.light.length);
+  const shortName = n => n.split(".").pop();
+  const branchLabel = (g, b) => {
+    const br = g.branches[b];
+    if (br.share === null) return br.name;
+    const sub = g.branches.some((x, j) => j !== b && x.share !== null && x.share < br.share && br.share > 0.5);
+    return shortName(br.name) + (sub ? " (rest)" : "");
+  };
+  const pack = ([r, g, b], a = 1) => (Math.round(r * 255)) | (Math.round(g * 255) << 8) | (Math.round(b * 255) << 16) | (Math.round(a * 255) << 24);
+  const ramp = t => { // blue → teal → amber, readable on both grounds
+    const stops = isDark() ? [[0.20, 0.24, 0.55], [0.15, 0.62, 0.70], [0.98, 0.85, 0.35]] : [[0.30, 0.36, 0.80], [0.10, 0.55, 0.60], [0.85, 0.55, 0.05]];
+    const s = Math.min(1, Math.max(0, t)) * 2, i = Math.min(1, Math.floor(s)), f = s - i;
+    return stops[i].map((v, k) => v + (stops[i + 1][k] - v) * f);
+  };
+  const rampCss = () => [0, 0.5, 1].map(t => `rgb(${ramp(t).map(v => Math.round(v * 255)).join(",")})`).join(",");
+  const layerRank = i => val("layerBy") === "height" ? maxH - height[i] : depth[i];   // 0 = Main end
+  function updateColors() {
+    const mode = val("colorBy"), dark = isDark(), palHex = dark ? PAL.dark : PAL.light, pal = palHex.map(rgb), shared = rgb(dark ? SHARED.dark : SHARED.light);
+    let leg = "";
+    if (mode === "branch") {
+      const cols = graph.branches.map(b => b.share === null ? null : pal[branchColour.get(b.name)]);
+      for (let i = 0; i < N; i++) { const c = cols[graph.branch[i]]; colors[i] = pack(c || shared, c ? 0.9 : 0.7); }
+      leg = graph.branches.map((b, i) => b.name === "Trunk" ? "" : `<div><i style="background:${b.share === null ? (dark ? SHARED.dark : SHARED.light) : palHex[branchColour.get(b.name)]}"></i><span title="${b.name}">${branchLabel(graph, i)}</span><em>${snap.branchCount[i].toLocaleString()}</em></div>`).join("");
+    } else if (mode === "lib") {
+      for (let i = 0; i < N; i++) colors[i] = pack(pal[graph.lib[i]], 0.9);
+      leg = graph.libs.map((l, i) => snap.libCount[i] ? `<div><i style="background:${palHex[i]}"></i><span>${l}</span><em>${snap.libCount[i].toLocaleString()}</em></div>` : "").join("");
+    } else if (mode === "layer") {
+      const top = val("layerBy") === "height" ? maxH : maxD;
+      for (let i = 0; i < N; i++) colors[i] = pack(ramp(1 - layerRank(i) / Math.max(1, top)), 0.9);
+      leg = `<div class="ramp" style="background:linear-gradient(90deg,${rampCss()})"></div><div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px"><span>top layer</span><span>${top + 1} layers</span><span>Main</span></div>`;
+    } else {
+      const mx = Math.log1p(snap.maxIn);
+      for (let i = 0; i < N; i++) colors[i] = pack(ramp(Math.log1p(inDeg[i]) / mx), 0.9);
+      leg = `<div class="ramp" style="background:linear-gradient(90deg,${rampCss()})"></div><div style="display:flex;justify-content:space-between;color:var(--muted);font-size:11px"><span>0 importers</span><span>${snap.maxIn.toLocaleString()} (log scale)</span></div>`;
+    }
+    $("legend").innerHTML = leg;
+    device.queue.writeBuffer(colorB, 0, colors);
+  }
+
+  // ---------- DAG layers ----------
+  function updateLayers() {
+    const gap = val("layerGap"), byH = val("layerBy") === "height", top = byH ? maxH : maxD;
+    // larger y is lower on screen, so Main (rank 0) gets the largest target and lands at the bottom
+    for (let i = 0; i < N; i++) layerTarget[i] = (top / 2 - layerRank(i)) * gap;
+    device.queue.writeBuffer(layerB, 0, layerTarget);
+    $("layerNote").textContent = byH
+      ? `${maxH + 1} layers. Modules that import only Mathlib sit on top; each module sits one layer below the deepest thing it imports, so Main ends up at the bottom.`
+      : `${maxD + 1} layers. Main is at the bottom, and each module sits one layer above its longest import path from Main.`;
+    if (val("colorBy") === "layer") updateColors();
+  }
+
+  // ---------- positions ----------
+  function seedPositions() {
+    const order = [...Array(N).keys()].sort((a, b) => graph.branch[a] - graph.branch[b] || graph.lib[a] - graph.lib[b] || (Math.random() - 0.5));
+    const st = new Float32Array(4 * N), ga = Math.PI * (3 - Math.sqrt(5));
+    const lk = val("layerK");
+    order.forEach((i, k) => { const r = 12 * Math.sqrt(0.5 + k), a = k * ga; st[4 * i] = r * Math.cos(a); st[4 * i + 1] = lk > 0 ? layerTarget[i] + (Math.random() - 0.5) * val("layerGap") : r * Math.sin(a); });
+    return st;
+  }
+  // Same-named modules keep their x, y. New modules are placed next to already-placed import neighbours,
+  // spreading outward in passes; anything still unplaced starts at its layer height.
+  function carryPositions(prev, prevPos) {
+    const st = new Float32Array(4 * N), placed = new Uint8Array(N);
+    let kept = 0;
+    for (let i = 0; i < N; i++) {
+      const j = prev.nameIdx.get(graph.names[i]);
+      if (j !== undefined) { st[4 * i] = prevPos[4 * j]; st[4 * i + 1] = prevPos[4 * j + 1]; placed[i] = 1; kept++; }
+    }
+    const jitter = () => (Math.random() - 0.5) * 40;
+    for (let pass = 0; pass < 40; pass++) {
+      let changed = 0;
+      const nowPlaced = Uint8Array.from(placed);
+      for (let i = 0; i < N; i++) {
+        if (placed[i]) continue;
+        let sx = 0, sy = 0, c = 0;
+        for (let k = outOff[i]; k < outOff[i + 1]; k++) { const j = outN[k]; if (placed[j]) { sx += st[4 * j]; sy += st[4 * j + 1]; c++; } }
+        for (let k = inOff[i]; k < inOff[i + 1]; k++) { const j = inN[k]; if (placed[j]) { sx += st[4 * j]; sy += st[4 * j + 1]; c++; } }
+        if (c) { st[4 * i] = sx / c + jitter(); st[4 * i + 1] = sy / c + jitter(); nowPlaced[i] = 1; changed++; }
+      }
+      placed.set(nowPlaced);
+      if (!changed) break;
+    }
+    let x0 = Infinity, x1 = -Infinity;
+    for (let i = 0; i < N; i++) if (placed[i]) { x0 = Math.min(x0, st[4 * i]); x1 = Math.max(x1, st[4 * i]); }
+    if (!isFinite(x0)) { x0 = -1000; x1 = 1000; }
+    for (let i = 0; i < N; i++) if (!placed[i]) { st[4 * i] = x0 + Math.random() * (x1 - x0); st[4 * i + 1] = layerTarget[i]; }
+    return { st, kept };
+  }
+  function writePositions(st) {
+    device.queue.writeBuffer(stateB, 0, st);
+    cpuPos = Float32Array.from(st);
+  }
+
+  // ---------- switching snapshots ----------
+  let switching = false;
+  async function activate(id, keep) {
+    if (switching || id === snapId) return;
+    switching = true;
+    const m = MANIFEST.find(x => x.id === id);
+    setSnapButtons(id, true);
+    try {
+      const next = await loadSnap(id);
+      const prev = snap, prevPos = cpuPos;
+      snap = next; snapId = id; gen++;
+      ({ graph, E, N, M, outDeg, inDeg, outOff, inOff, outN, inN, height, depth, maxH, maxD, lines } = snap);
+      radius = new Float32Array(N); rw = new Float32Array(2 * N); colors = new Uint32Array(N); layerTarget = new Float32Array(N); hiList = new Uint32Array(N + 1);
+      device.queue.writeBuffer(csrB, 0, snap.csr);
+      device.queue.writeBuffer(edgeB, 0, E);
+      hovered = -1; pinned = -1; hiCount = 0; group = null; lassoIds = null; $("lasso").hidden = true; $("selection").hidden = true; $("tip").hidden = true; $("results").innerHTML = ""; ui.search.value = "";
+      updateSizes(); updateColors(); updateLayers();
+      if (prev && keep) {
+        const { st, kept } = carryPositions(prev, prevPos);
+        writePositions(st);
+        alpha = Math.max(alpha, 0.25);
+        $("snapNote").textContent = `${m.label}: ${N.toLocaleString()} modules, ${M.toLocaleString()} imports. ${kept.toLocaleString()} modules kept their position from the previous snapshot.`;
+      } else {
+        writePositions(seedPositions()); alpha = 1; fitPending = true; userMoved = false;
+        $("snapNote").textContent = `${m.label}: ${N.toLocaleString()} modules, ${M.toLocaleString()} imports.`;
+      }
+      dirty = true; running = true; $("run").textContent = "Pause";
+    } finally { switching = false; setSnapButtons(snapId, false); }
+  }
+  function setSnapButtons(active, busy) {
+    for (const b of document.querySelectorAll("#snaps button")) {
+      b.setAttribute("aria-pressed", b.dataset.id === active ? "true" : "false");
+      b.classList.toggle("busy", busy && b.dataset.id === active);
+    }
+  }
+  $("snaps").innerHTML = MANIFEST.map(m => `<button type="button" data-id="${m.id}" aria-pressed="false" title="${m.note}"><b>${m.label}</b><span>${m.date} · ${m.n.toLocaleString()} modules</span></button>`).join("");
+  for (const b of document.querySelectorAll("#snaps button")) b.onclick = () => activate(b.dataset.id, val("keepPos"));
+  document.addEventListener("keydown", e => {
+    if (e.target.matches("input, select, textarea") || !(e.key === "[" || e.key === "]")) return;
+    const k = MANIFEST.findIndex(m => m.id === snapId) + (e.key === "]" ? 1 : -1);
+    if (k >= 0 && k < MANIFEST.length) activate(MANIFEST[k].id, val("keepPos"));
+  });
+
+  // ---------- simulation params ----------
+  const params = new ArrayBuffer(80), pf = new Float32Array(params), pu = new Uint32Array(params);
+  let alpha = 1, running = true, dragIdx = NONE, dragPos = [0, 0];
+  function writeParams() {
+    pu[0] = N; pf[1] = alpha; pf[2] = -val("charge"); pf[3] = val("linkK"); pu[4] = +val("linkMode"); pu[5] = +val("distMode");
+    pf[6] = val("linkDist"); pf[7] = val("collide"); pf[8] = val("gravity"); pf[9] = val("decay"); pu[10] = dragIdx; pf[11] = 60;
+    pf[12] = dragPos[0]; pf[13] = dragPos[1]; pf[14] = 1; pf[15] = val("pad"); pf[16] = rmax; pf[17] = val("layerK"); pf[18] = val("orderK"); pf[19] = val("orderSep");
+    device.queue.writeBuffer(paramsB, 0, params);
+  }
+  function encodeStep(pass) {
+    const wgN = Math.ceil(N / 256), wgC = CELLS / 256;
+    const run = (name, n) => { pass.setPipeline(P[name]); pass.setBindGroup(0, B[name]); pass.dispatchWorkgroups(n); };
+    run("bboxReduce", wgN); run("finalize", 1); run("clearCounts", wgC); run("count", wgN);
+    run("scanA", wgC); run("scanB", 1); run("scanC", wgC); run("scatter", wgN); run("mass0", wgC);
+    pass.setPipeline(P.massUp);
+    for (let l = 1; l < LEVELS; l++) { pass.setBindGroup(0, massUpBGs[l - 1]); pass.dispatchWorkgroups(Math.max(1, Math.ceil((G >> l) ** 2 / 256))); }
+    run("forces", wgN);
+  }
+
+  // profiling hook (?profile): times a full layout step
+  window.rhProfile = async (reps = 20) => {
+    writeParams();
+    await device.queue.onSubmittedWorkDone();
+    const t = performance.now();
+    const enc = device.createCommandEncoder(); const pass = enc.beginComputePass();
+    for (let r = 0; r < reps; r++) encodeStep(pass);
+    pass.end(); device.queue.submit([enc.finish()]); await device.queue.onSubmittedWorkDone();
+    return { snapshot: snapId, nodes: N, links: M, msPerStep: +((performance.now() - t) / reps).toFixed(3) };
+  };
+
+  // ---------- view ----------
+  const cv = $("cv");
+  let dpr = 1, W = 1, H = 1, cam = { x: 0, y: 0, s: 0.2 }, fitPending = true, userMoved = false;
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, Math.round(cv.clientWidth * dpr)); H = Math.max(1, Math.round(cv.clientHeight * dpr));
+    cv.width = W; cv.height = H; dirty = true;
+    const lc = $("lassoCv"); lc.width = W; lc.height = H;
+  }
+  let dirty = true;
+  new ResizeObserver(resize).observe(cv); resize();
+  function fit() {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (let i = 0; i < N; i++) { const x = cpuPos[4 * i], y = cpuPos[4 * i + 1]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (!isFinite(x0)) return;
+    cam.x = (x0 + x1) / 2; cam.y = (y0 + y1) / 2; cam.s = 0.92 * Math.min(W / Math.max(1, x1 - x0), H / Math.max(1, y1 - y0));
+  }
+  const toWorld = (sx, sy) => [cam.x + (sx * dpr - W / 2) / cam.s, cam.y + (sy * dpr - H / 2) / cam.s];
+  const view = new ArrayBuffer(112), vf = new Float32Array(view), vu = new Uint32Array(view);
+  let palette = {};
+  function readPalette() { palette = { link: rgb(css("--fg")), out: rgb(css("--out")), in: rgb(css("--in")), sel: rgb(css("--sel")), bg: rgb(css("--canvas")) }; }
+
+  // ---------- hover / selection ----------
+  let hovered = -1, pinned = -1, hiCount = 0, hiIsNode = false, group = null, groupGen = 0;
+  // A node's neighbourhood (hover or click) wins; otherwise the lasso or word group, if any, stays lit.
+  function setHighlight(id) {
+    hiCount = 0; hiIsNode = false;
+    if (id >= 0) {
+      hiList[hiCount++] = id;
+      const seen = new Map();
+      for (let k = outOff[id]; k < outOff[id + 1]; k++) seen.set(outN[k], 1);
+      for (let k = inOff[id]; k < inOff[id + 1]; k++) seen.set(inN[k], (seen.get(inN[k]) || 0) | 2);
+      for (const [j, kind] of seen) hiList[hiCount++] = (j | (kind << 29)) >>> 0;
+      hiIsNode = true;
+    } else if (group) {
+      for (let k = 0; k < group.length; k++) hiList[hiCount++] = (group[k] | (4 << 29)) >>> 0;
+    }
+    if (hiCount) device.queue.writeBuffer(hiB, 0, hiList, 0, hiCount);
+  }
+  function setGroup(ids) { group = ids && ids.length ? ids : null; groupGen++; setHighlight(hovered >= 0 ? hovered : pinned); dirty = true; }
+  function pick(sx, sy) {
+    const [wx, wy] = toWorld(sx, sy);
+    let best = -1, bd = Infinity;
+    const minR = 6 * dpr / cam.s;
+    for (let i = 0; i < N; i++) {
+      const dx = cpuPos[4 * i] - wx, dy = cpuPos[4 * i + 1] - wy, d2 = dx * dx + dy * dy;
+      const r = Math.max(radius[i], minR);
+      if (d2 < r * r && d2 / (r * r) < bd) { bd = d2 / (r * r); best = i; }
+    }
+    return best;
+  }
+  const layerText = i => `layer ${layerRank(i) === 0 ? "bottom" : (val("layerBy") === "height" ? maxH : maxD) - layerRank(i) + 1}`;
+  function showTip(i, sx, sy) {
+    const tip = $("tip");
+    if (i < 0) { tip.hidden = true; return; }
+    tip.innerHTML = `<div class="path">${graph.names[i].split(".").slice(0, -1).join(".")}</div><b>${shortName(graph.names[i])}</b>
+      <div class="row"><span>${graph.lines[i].toLocaleString()} lines</span><span>${graph.decls[i].toLocaleString()} declarations</span><span>${layerText(i)}</span></div>
+      <div class="row"><span class="k-out">imports ${outDeg[i].toLocaleString()}</span><span class="k-in">imported by ${inDeg[i].toLocaleString()}</span></div>
+      <div class="row" style="color:var(--muted)"><span>${branchLabel(graph, graph.branch[i])}</span></div>`;
+    tip.hidden = false;
+    const st = $("stage").getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.min(sx + 14, st.width - tw - 8) + "px";
+    tip.style.top = (sy + 14 + th > st.height ? sy - th - 10 : sy + 14) + "px";
+  }
+  function select(i, center) {
+    pinned = i;
+    const el = $("selection");
+    if (i < 0) { el.hidden = true; setHighlight(hovered); return; }
+    const url = `https://github.com/leanprover-community/riemann-hypothesis/blob/${graph.commit}/src/${encodeURI(graph.names[i].replaceAll(".", "/"))}.lean`;
+    el.innerHTML = `<div style="font-size:10.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)">Selected · ${graph.libs[graph.lib[i]]}</div>
+      <b>${graph.names[i]}</b>
+      <div>${graph.lines[i].toLocaleString()} lines · ${layerText(i)} · <span style="color:var(--out)">imports ${outDeg[i]}</span> · <span style="color:var(--in)">imported by ${inDeg[i]}</span></div>
+      <div style="color:var(--muted)">Owning branch: ${branchLabel(graph, graph.branch[i])}</div>
+      <div class="btns"><a href="${url}" target="_blank" rel="noopener">Open source on GitHub ↗</a><button id="unpin" style="margin-left:auto">Clear</button></div>`;
+    el.hidden = false;
+    $("unpin").onclick = () => select(-1);
+    setHighlight(i);
+    if (center) { cam.x = cpuPos[4 * i]; cam.y = cpuPos[4 * i + 1]; cam.s = Math.max(cam.s, 1.5); userMoved = true; }
+  }
+
+  // ---------- input ----------
+  let ptr = null, hoverAt = null; const pointers = new Map();
+  const dist2 = () => { const [a, b] = [...pointers.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+  cv.addEventListener("pointerdown", e => {
+    try { cv.setPointerCapture(e.pointerId); } catch {}
+    pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (pointers.size === 2) { ptr = { mode: "pinch", d: dist2(), s: cam.s }; return; }
+    if (e.shiftKey || lassoArmed) { ptr = { mode: "lasso", pts: [[e.offsetX, e.offsetY]] }; hoverAt = null; hovered = -1; showTip(-1); return; }
+    const i = pick(e.offsetX, e.offsetY);
+    ptr = { mode: i >= 0 ? "node" : "pan", i, x: e.offsetX, y: e.offsetY, moved: false };
+    if (i >= 0) { dragIdx = i; dragPos = toWorld(e.offsetX, e.offsetY); if (alpha < 0.1) alpha = 0.1; }
+    cv.classList.add("dragging");
+  });
+  cv.addEventListener("pointermove", e => {
+    if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.offsetX, e.offsetY]);
+    if (ptr && ptr.mode === "pinch" && pointers.size === 2) { cam.s = ptr.s * dist2() / ptr.d; userMoved = true; return; }
+    if (ptr && ptr.mode === "lasso") { addLassoPoint(e.offsetX, e.offsetY); return; }
+    if (ptr) {
+      if (Math.abs(e.offsetX - ptr.x) + Math.abs(e.offsetY - ptr.y) > 3) ptr.moved = true;
+      if (ptr.mode === "pan") { cam.x -= (e.offsetX - ptr.x) * dpr / cam.s; cam.y -= (e.offsetY - ptr.y) * dpr / cam.s; ptr.x = e.offsetX; ptr.y = e.offsetY; userMoved = true; }
+      else if (ptr.mode === "node") { dragPos = toWorld(e.offsetX, e.offsetY); if (alpha < 0.1) alpha = 0.1; }
+      return;
+    }
+    hoverAt = [e.offsetX, e.offsetY];
+  });
+  const endPtr = e => {
+    pointers.delete(e.pointerId);
+    if (ptr && ptr.mode === "lasso") { const pts = ptr.pts; ptr = null; pointers.clear(); finishLasso(pts); return; }
+    if (ptr && !ptr.moved && ptr.mode !== "pinch") {
+      if (ptr.mode === "node") select(ptr.i);
+      else { select(-1); if (lassoIds || group) clearLasso(); }   // a click on empty space deselects everything
+    }
+    if (pointers.size === 0) { ptr = null; dragIdx = NONE; cv.classList.remove("dragging"); }
+  };
+  cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", endPtr);
+  cv.addEventListener("pointerleave", () => { hoverAt = null; hovered = -1; showTip(-1); setHighlight(pinned); });
+  cv.addEventListener("wheel", e => {
+    e.preventDefault();
+    const [wx, wy] = toWorld(e.offsetX, e.offsetY);
+    cam.s *= Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015));
+    cam.x = wx - (e.offsetX * dpr - W / 2) / cam.s; cam.y = wy - (e.offsetY * dpr - H / 2) / cam.s; userMoved = true;
+  }, { passive: false });
+
+
+  // ---------- lasso and word analysis ----------
+  const lctx = $("lassoCv").getContext("2d");
+  let lassoArmed = false, lassoIds = null, activeWord = null;
+  $("lassoBtn").onclick = () => { lassoArmed = !lassoArmed; $("lassoBtn").setAttribute("aria-pressed", String(lassoArmed)); };
+  function drawLasso(pts) {
+    lctx.clearRect(0, 0, W, H);
+    if (!pts || pts.length < 2) return;
+    lctx.save(); lctx.scale(dpr, dpr); lctx.beginPath();
+    pts.forEach(([x, y], k) => k ? lctx.lineTo(x, y) : lctx.moveTo(x, y));
+    lctx.closePath();
+    const ac = css("--accent");
+    lctx.globalAlpha = 0.08; lctx.fillStyle = ac; lctx.fill();
+    lctx.globalAlpha = 1; lctx.setLineDash([5, 4]); lctx.lineWidth = 1.5; lctx.strokeStyle = ac; lctx.stroke();
+    lctx.restore();
+  }
+  function addLassoPoint(x, y) {
+    const p = ptr.pts, l = p[p.length - 1];
+    if (Math.hypot(x - l[0], y - l[1]) > 3) { p.push([x, y]); drawLasso(p); }
+  }
+  function finishLasso(pts) {
+    drawLasso(null);
+    lassoArmed = false; $("lassoBtn").setAttribute("aria-pressed", "false");
+    cv.classList.remove("dragging");
+    if (pts.length < 3) return;
+    const poly = pts.map(([x, y]) => toWorld(x, y));
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of poly) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const hits = [];
+    for (let i = 0; i < N; i++) {
+      const x = cpuPos[4 * i], y = cpuPos[4 * i + 1];
+      if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+      let inside = false;
+      for (let a = 0, b = poly.length - 1; a < poly.length; b = a++) {
+        const [xa, ya] = poly[a], [xb, yb] = poly[b];
+        if ((ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa) inside = !inside;
+      }
+      if (inside) hits.push(i);
+    }
+    lassoIds = Uint32Array.from(hits); activeWord = null;
+    setGroup(lassoIds);
+    renderLasso();
+  }
+  function clearLasso() { lassoIds = null; activeWord = null; setGroup(null); $("lasso").hidden = true; }
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && lassoIds) clearLasso(); });
+
+  // Module names split into words at camel-case, digit and dot boundaries.
+  const SPLIT = /(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=[0-9])|(?<=[0-9])(?=[A-Za-z])|[_'\s]+/;
+  function tokenize(name) {
+    const out = new Set();
+    for (const seg of name.split(".")) for (const w of seg.split(SPLIT)) { const t = w.toLowerCase(); if (t.length >= 3 && !/^\d+$/.test(t)) out.add(t); }
+    return out;
+  }
+  function words(sn) {
+    if (sn.words) return sn.words;
+    const vocab = new Map(), list = [], df = [], tok = new Array(sn.N);
+    for (let i = 0; i < sn.N; i++) {
+      const ids = [];
+      for (const w of tokenize(sn.graph.names[i])) {
+        let id = vocab.get(w);
+        if (id === undefined) { id = list.length; vocab.set(w, id); list.push(w); df.push(0); }
+        df[id]++; ids.push(id);
+      }
+      tok[i] = ids;
+    }
+    return (sn.words = { vocab, list, df, tok });
+  }
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  function renderLasso() {
+    const el = $("lasso"), ids = lassoIds, A = ids.length;
+    el.hidden = false;
+    if (!A) { el.innerHTML = `<div class="eyebrow">Lasso selection</div><p class="note">No modules inside that shape. Draw around some nodes, or press Esc.</p>`; return; }
+    const wd = words(snap), cnt = new Map();
+    let linesSum = 0, lo = Infinity, hiL = -Infinity;
+    const top = val("layerBy") === "height" ? maxH : maxD;
+    const br = new Map(), lb = new Map();
+    for (const i of ids) {
+      for (const w of wd.tok[i]) cnt.set(w, (cnt.get(w) || 0) + 1);
+      linesSum += graph.lines[i];
+      const L = top - layerRank(i) + 1; lo = Math.min(lo, L); hiL = Math.max(hiL, L);
+      br.set(graph.branch[i], (br.get(graph.branch[i]) || 0) + 1);
+      lb.set(graph.lib[i], (lb.get(graph.lib[i]) || 0) + 1);
+    }
+    const B = N, minA = A >= 40 ? 3 : 2;
+    const rows = [...cnt].map(([w, a]) => {
+      const b = wd.df[w], lift = (a / A) / (b / B);
+      return { w, a, b, lift, score: Math.log2(((a + 0.5) / (A + 1)) / ((b + 0.5) / (B + 1))) * Math.sqrt(a) };
+    });
+    const distinct = rows.filter(r => r.a >= minA && r.lift >= 1.5).sort((x, y) => y.score - x.score).slice(0, 20);
+    const common = [...rows].sort((x, y) => y.a - x.a).slice(0, 12);
+    const maxShare = Math.max(...distinct.map(r => r.a / A), ...common.map(r => r.a / A), 0.01);
+    const wordBtn = r => `<button type="button" data-w="${r.w}" aria-pressed="${activeWord === r.w}" title="${r.a.toLocaleString()} of ${A.toLocaleString()} selected modules; ${r.b.toLocaleString()} of ${B.toLocaleString()} in the whole graph"
+        style="background-image:linear-gradient(90deg,var(--bar) ${(100 * r.a / A / maxShare).toFixed(1)}%,transparent 0)"><span>${esc(wd.list[r.w])}</span><em>${r.a.toLocaleString()} · ${r.lift >= 100 ? Math.round(r.lift) : r.lift.toFixed(1)}×</em></button>`;
+    const tally = (m, label) => [...m].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([k, v]) => `<div><span title="${esc(label(k))}">${esc(label(k))}</span><em>${v.toLocaleString()}</em></div>`).join("");
+    const listed = [...ids].sort((a, b) => graph.lines[b] - graph.lines[a]).slice(0, 300);
+    el.innerHTML = `
+      <div class="eyebrow">Lasso selection</div>
+      <div class="head"><b>${A.toLocaleString()} modules</b><div>${linesSum.toLocaleString()} lines · layers ${lo}–${hiL} of ${top + 1} · ${(100 * A / N).toFixed(1)}% of the graph</div></div>
+      ${activeWord !== null ? `<p class="wordnote">Lit: every module in the graph whose name contains “${esc(wd.list[activeWord])}”. Click the word again to go back to your selection.</p>` : ""}
+      <div><div class="sub">Distinctive words</div>
+        ${distinct.length ? `<div class="words">${distinct.map(wordBtn).join("")}</div>` : `<p class="note">No word is noticeably more common here than in the whole graph.</p>`}
+        <p class="note" style="margin-top:4px">Count in the selection · how many times more common than across all ${B.toLocaleString()} modules. Click a word to light up every module that uses it.</p></div>
+      <div><div class="sub">Most common words</div><div class="words">${common.map(wordBtn).join("")}</div></div>
+      <div><div class="sub">Owning branches</div><div class="tally">${tally(br, b => branchLabel(graph, b))}</div></div>
+      <div><div class="sub">Libraries</div><div class="tally">${tally(lb, l => graph.libs[l])}</div></div>
+      <details><summary>Largest modules in the selection</summary><div>${listed.map(i => `<span title="${esc(graph.names[i])}">${esc(shortName(graph.names[i]))} <em style="color:var(--muted);font-style:normal">${graph.lines[i].toLocaleString()}</em></span>`).join("")}</div></details>
+      <div class="btns"><button type="button" id="lassoClear">Clear selection</button></div>`;
+    $("lassoClear").onclick = clearLasso;
+    for (const b of el.querySelectorAll(".words button")) b.onclick = () => {
+      const w = +b.dataset.w;
+      if (activeWord === w) { activeWord = null; setGroup(lassoIds); }
+      else { activeWord = w; const hitsW = []; for (let i = 0; i < N; i++) if (wd.tok[i].includes(w)) hitsW.push(i); setGroup(Uint32Array.from(hitsW)); }
+      renderLasso();
+    };
+  }
+  // ---------- controls ----------
+  const fmt = { linkAlpha: v => v === 0 ? "off" : v.toFixed(3), orderK: v => v.toFixed(2), layerK: v => v.toFixed(3), alpha: v => v.toFixed(3), linkK: v => v.toFixed(2), collide: v => v.toFixed(2), gravity: v => v.toFixed(3), decay: v => v.toFixed(2), sizeK: v => v.toFixed(2), pad: v => v.toFixed(1), minPx: v => v.toFixed(1) };
+  for (const el of document.querySelectorAll("aside input[type=range]")) {
+    const out = $("o-" + el.id), show = () => out && (out.value = (fmt[el.id] || String)(+el.value));
+    el.addEventListener("input", () => { show(); if (el.id === "alpha") alpha = +el.value; else if (["charge", "linkK", "linkDist", "collide", "pad", "gravity", "decay", "sizeK", "orderK", "orderSep"].includes(el.id) && alpha < 0.3) alpha = 0.3; });
+    show();
+  }
+  ui.sizeK.addEventListener("input", updateSizes); ui.sizeBy.addEventListener("change", () => { updateSizes(); alpha = Math.max(alpha, 0.5); });
+  ui.chargeBySize.addEventListener("change", updateSizes);
+  ui.colorBy.addEventListener("change", updateColors);
+  ui.layerBy.addEventListener("change", () => { updateLayers(); alpha = Math.max(alpha, 0.5); });
+  ui.layerGap.addEventListener("input", updateLayers);
+  ui.layerK.addEventListener("input", () => { if (alpha < 0.3) alpha = 0.3; });
+  for (const id of ["linkMode", "distMode"]) ui[id].addEventListener("change", () => alpha = Math.max(alpha, 0.5));
+  $("run").onclick = () => { running = !running; $("run").textContent = running ? "Pause" : "Run"; };
+  $("reheat").onclick = () => { alpha = 1; running = true; $("run").textContent = "Pause"; };
+  $("reset").onclick = () => { writePositions(seedPositions()); alpha = 1; fitPending = true; userMoved = false; running = true; $("run").textContent = "Pause"; };
+  $("fit").onclick = () => { fit(); userMoved = false; dirty = true; };
+  $("togglePanel").onclick = () => $("panel").classList.toggle("open");
+  ui.search.addEventListener("input", () => {
+    const q = ui.search.value.trim().toLowerCase(), res = $("results"); res.innerHTML = "";
+    if (q.length < 2) return;
+    const hits = [];
+    for (let i = 0; i < N && hits.length < 40; i++) if (snap.lower[i].includes(q)) hits.push(i);
+    hits.sort((a, b) => (shortName(snap.lower[a]).startsWith(q) ? 0 : 1) - (shortName(snap.lower[b]).startsWith(q) ? 0 : 1) || inDeg[b] - inDeg[a]);
+    for (const i of hits.slice(0, 25)) { const b = document.createElement("button"); b.textContent = shortName(graph.names[i]); b.title = graph.names[i]; b.onclick = () => select(i, true); res.append(b); }
+    if (!hits.length) res.innerHTML = `<span class="note">No module matches “${ui.search.value}”.</span>`;
+  });
+  const themeChange = () => { readPalette(); updateColors(); dirty = true; };
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", themeChange);
+  new MutationObserver(themeChange).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+  for (const ev of ["input", "change"]) $("panel").addEventListener(ev, () => dirty = true);
+
+  // debug probe: how many modules sit below a named module (larger y = lower)
+  document.addEventListener("rh-probe", () => {
+    const below = name => { const i = graph.names.findIndex(n => n === name || n.endsWith("." + name)); if (i < 0) return null; const y = cpuPos[4 * i + 1]; let c = 0; for (let k = 0; k < N; k++) if (cpuPos[4 * k + 1] > y) c++; return c; };
+    let viol = 0; for (let k = 0; k < M; k++) if (cpuPos[4 * E[2 * k] + 1] < cpuPos[4 * E[2 * k + 1] + 1]) viol++;
+    document.body.dataset.probe = JSON.stringify({ snapshot: snapId, nodes: N, belowMainConclusion: below("MainConclusion"), belowMain: below("Main"), upwardImports: viol, alpha: +alpha.toFixed(4) });
+  });
+  document.addEventListener("rh-switch", e => activate(document.body.dataset.switchTo, document.body.dataset.switchKeep !== "0"));
+
+  // ---------- start ----------
+  readPalette();
+  await activate(MANIFEST[MANIFEST.length - 1].id, false);
+  msg("");
+  if (software) {
+    const w = document.createElement("div");
+    w.className = "warn";
+    w.innerHTML = `WebGPU is running on a software renderer (${info.description || info.architecture || "CPU"}), so the layout will crawl. In Chrome on Linux, turn on <code>chrome://flags/#enable-unsafe-webgpu</code> and <code>#enable-vulkan</code>, then relaunch.`;
+    $("stage").append(w);
+    ui.steps.value = 1; ui.steps.dispatchEvent(new Event("input"));
+  }
+
+  // ---------- frame loop ----------
+  let readIdx = 0, reading = [false, false], lastRead = 0, frames = 0, ticks = 0, lastHud = performance.now(), lastView = "";
+  const decayRate = 1 - Math.pow(0.001, 1 / 1500);
+  function frame(now) {
+    if (switching) { requestAnimationFrame(frame); return; }
+    if (hoverAt && !ptr) {
+      const i = pick(hoverAt[0], hoverAt[1]);
+      if (i !== hovered) { hovered = i; setHighlight(i >= 0 ? i : pinned); }
+      showTip(hovered, hoverAt[0], hoverAt[1]);
+    }
+    const steps = running && (alpha > 0.0005 || dragIdx !== NONE) ? val("steps") : 0;
+    writeParams();
+    const enc = device.createCommandEncoder();
+    if (steps) {
+      const pass = enc.beginComputePass();
+      for (let k = 0; k < steps; k++) encodeStep(pass);
+      pass.end();
+      ticks += steps;
+      if (val("cool")) alpha += (0 - alpha) * (1 - Math.pow(1 - decayRate, steps));
+    }
+    if (fitPending || (!userMoved && steps)) fit(), fitPending = false;
+    const viewKey = `${cam.x},${cam.y},${cam.s},${W},${H},${hovered},${pinned},${hiCount},${gen},${groupGen}`;
+    if (!steps && !dirty && viewKey === lastView && now - lastRead < 1000) { requestAnimationFrame(frame); return; }
+    lastView = viewKey; dirty = false;
+    const showHi = (hovered >= 0 || pinned >= 0 || group) && hiCount > 0;
+    vf[0] = cam.x; vf[1] = cam.y; vf[2] = cam.s; vf[3] = showHi ? 1 : 0; vf[4] = W; vf[5] = H; vf[6] = val("minPx") * dpr; vu[7] = hiCount;
+    vf.set([...palette.out, 1], 8); vf.set([...palette.in, 1], 12); vf.set([...palette.sel, 1], 16); vf.set([...palette.link, val("linkAlpha")], 20); vu[24] = val("linkColor") === "node" ? 1 : 0;
+    device.queue.writeBuffer(viewB, 0, view);
+    const bgc = palette.bg;
+    const rpass = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: { r: bgc[0], g: bgc[1], b: bgc[2], a: 1 } }] });
+    if (val("linkAlpha") > 0) { rpass.setPipeline(R.link); rpass.setBindGroup(0, RBG.link); rpass.draw(2 * M); }
+    rpass.setPipeline(R.node); rpass.setBindGroup(0, RBG.node); rpass.draw(6, N);
+    if (showHi) {
+      if (hiIsNode && hiCount > 1) { rpass.setPipeline(R.line); rpass.setBindGroup(0, RBG.line); rpass.draw(2, hiCount - 1); }
+      rpass.setPipeline(R.hi); rpass.setBindGroup(0, RBG.hi); rpass.draw(6, hiCount);
+    }
+    rpass.end();
+    // read positions back a few times a second for picking and auto-fit
+    const rb = readB[readIdx];
+    const doRead = !reading[readIdx] && now - lastRead > 100;
+    if (doRead) enc.copyBufferToBuffer(stateB, 0, rb, 0, N * 16);
+    device.queue.submit([enc.finish()]);
+    if (doRead) {
+      const idx = readIdx, g0 = gen, n0 = N; reading[idx] = true; lastRead = now; readIdx ^= 1;
+      rb.mapAsync(GPUMapMode.READ, 0, n0 * 16).then(() => {
+        if (g0 === gen) cpuPos.set(new Float32Array(rb.getMappedRange(0, n0 * 16)));
+        rb.unmap(); reading[idx] = false;
+      }).catch(() => { reading[idx] = false; });
+    }
+    frames++;
+    if (now - lastHud > 500) {
+      const dt = (now - lastHud) / 1000;
+      $("hud").innerHTML = `${ticks ? `<span>${(frames / dt).toFixed(0)} fps</span><span>${(ticks / dt).toFixed(0)} steps/s</span>` : `<span>settled</span>`}<span>α ${alpha.toFixed(3)}</span><span>${N.toLocaleString()} nodes · ${M.toLocaleString()} links</span>`;
+      ui.alpha.value = alpha; $("o-alpha").value = alpha.toFixed(3);
+      frames = 0; ticks = 0; lastHud = now;
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+  if (location.search.includes("profile")) setTimeout(async () => { running = false; await device.queue.onSubmittedWorkDone(); document.body.dataset.profile = JSON.stringify(await window.rhProfile(+(new URLSearchParams(location.search).get("reps") || 10))); }, 1500);
+}
+main().catch(e => { console.error(e); msg("Something went wrong while starting the layout: " + (e && e.message || e)); });
+</script>

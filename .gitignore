@@ -1,0 +1,9 @@
+node_modules/
+dist/
+.flint/
+rh-import-web.html
+web/graph.json
+web/edges.bin
+web/edges.b64.txt
+web/snap/*/edges.b64.txt
+__pycache__/
